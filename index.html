@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#18224A">
+<title>UM'102 · สแกนเช็กอิน</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:ital,wght@0,600;0,800;1,800;1,900&family=Prompt:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="jsQR.js"></script>
+<style>
+  :root{--navy:#18224A;--navy-2:#222D5C;--navy-3:#2C3870;--gold:#F6C416;--pink:#EC5FA0;--ok:#22B573;--bad:#E5484D;--muted:#AEB6D6}
+  *{box-sizing:border-box;margin:0;padding:0}
+  [hidden]{display:none!important}
+  html,body{height:100%}
+  body{background:var(--navy);color:#fff;font:15px/1.5 'Prompt',system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+  button{font:inherit;cursor:pointer;border:0}
+  .app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;padding:14px 14px calc(14px + env(safe-area-inset-bottom))}
+  header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+  .brand{font:italic 900 22px/1 'Kanit';white-space:nowrap}.brand small{display:block;font:italic 800 13px 'Kanit';color:var(--gold);margin-top:3px}
+  .count{background:var(--navy-2);border-radius:999px;padding:6px 12px;font-size:13px;white-space:nowrap}
+  .count b{color:var(--gold);font:800 17px 'Kanit'}
+  .cam{position:relative;margin-top:12px;border-radius:22px;overflow:hidden;background:#0B1130;aspect-ratio:1/1;max-height:52vh;width:100%}
+  .cam.small{max-height:26vh}
+  .cam video{width:100%;height:100%;object-fit:cover;display:block}
+  .frame{position:absolute;inset:14%;border-radius:20px;box-shadow:0 0 0 999px rgba(11,17,48,.45);pointer-events:none}
+  .frame::before,.frame::after{content:'';position:absolute;inset:-3px;border:4px solid var(--gold);border-radius:22px;clip-path:polygon(0 0,28% 0,28% 6%,6% 6%,6% 28%,0 28%,0 72%,6% 72%,6% 94%,28% 94%,28% 100%,72% 100%,72% 94%,94% 94%,94% 72%,100% 72%,100% 28%,94% 28%,94% 6%,72% 6%,72% 0,100% 0,100% 100%,0 100%)}
+  .frame::after{display:none}
+  .cam.hit .frame::before{border-color:var(--ok)}
+  .scanline{position:absolute;left:16%;right:16%;height:3px;background:linear-gradient(90deg,transparent,var(--gold),transparent);top:20%;animation:sl 2.2s ease-in-out infinite;pointer-events:none}
+  .cam.paused .scanline{display:none}
+  @keyframes sl{50%{top:78%}}
+  .cam-msg{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;gap:12px;background:#0B1130}
+  .cam-msg[hidden]{display:none}
+  .cam-tools{position:absolute;right:10px;bottom:10px;display:flex;gap:8px}
+  .icon-btn{background:rgba(24,34,74,.8);color:#fff;border-radius:999px;padding:8px 12px;font-size:13px}
+  .icon-btn[aria-pressed=true]{background:var(--gold);color:var(--navy)}
+  .hint{text-align:center;color:var(--muted);font-size:13px;margin-top:8px}
+  .btn{background:var(--gold);color:var(--navy);font:800 17px 'Kanit';border-radius:14px;padding:12px 18px}
+  .btn.ok{background:var(--ok);color:#fff}.btn.ghost{background:transparent;color:#fff;border:2px solid var(--navy-3)}
+  .btn.wide{width:100%}
+  .card .btn.ghost{color:var(--navy);border-color:#D5D9E6;background:#fff}
+  .btn:disabled{opacity:.55}
+  .opts{display:flex;justify-content:center;align-items:center;gap:10px;margin-top:8px;font-size:13px;color:var(--muted)}
+  .switch{display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+  .switch input{width:40px;height:22px;appearance:none;background:var(--navy-3);border-radius:999px;position:relative;transition:.2s}
+  .switch input::after{content:'';position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:.2s}
+  .switch input:checked{background:var(--ok)}.switch input:checked::after{left:21px}
+  /* card */
+  .card{margin-top:12px;background:#fff;color:var(--navy);border-radius:22px;padding:16px;animation:up .25s ease}
+  @keyframes up{from{transform:translateY(12px);opacity:0}}
+  .card-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+  .code{font:800 15px 'Kanit';color:#6A7296;letter-spacing:.04em}
+  .nick{font:800 30px/1.05 'Kanit'}
+  .sub{font-size:13px;color:#4A5275;margin-top:2px}
+  .badge{font-size:12px;font-weight:600;padding:4px 10px;border-radius:999px;white-space:nowrap}
+  .st-ok{background:#DDF6EA;color:#137A4B}.st-wait{background:#FFF3CC;color:#8A6400}.st-bad{background:#FFE1E3;color:#B4232A}.st-cancel{background:#E7E9F1;color:#6A7296}
+  .alert{margin-top:10px;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:500}
+  .alert.warn{background:#FFF3CC;color:#6B4E00}.alert.bad{background:#FFE1E3;color:#9A1C22}.alert.done{background:#DDF6EA;color:#0F6A40}
+  .shirts{margin-top:12px;background:#F2F4FA;border-radius:14px;padding:12px}
+  .shirts h4{font:600 13px 'Prompt';color:#4A5275}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+  .chip{font:800 20px 'Kanit';background:var(--navy);color:var(--gold);border-radius:10px;padding:4px 12px}
+  .chip.more{background:#E1E5F2;color:var(--navy);font-size:16px}
+  .shirts p{font-size:13px;color:#4A5275;margin-top:6px}
+  .actions{display:flex;gap:8px;margin-top:14px}
+  .actions .btn{flex:1}
+  .link-btn{background:none;color:#6A7296;text-decoration:underline;font-size:13px;margin-top:10px;display:block;margin-left:auto;margin-right:auto}
+  .err{color:#FFB4B8;text-align:center;margin-top:10px;font-size:14px;min-height:1em}
+  .search{display:flex;gap:8px;margin-top:14px}
+  .search input{flex:1;min-width:0;background:var(--navy-2);border:2px solid var(--navy-3);color:#fff;border-radius:12px;padding:10px 12px;font:inherit}
+  .search .btn{font-size:15px;padding:10px 14px}
+  .results{margin-top:8px;display:grid;gap:6px}
+  .res{background:var(--navy-2);border-radius:12px;padding:10px 12px;text-align:left;color:#fff;display:flex;justify-content:space-between;gap:8px}
+  .res small{color:var(--muted)}
+  /* pin */
+  .gate{flex:1;display:flex;flex-direction:column;justify-content:center;gap:14px;text-align:center}
+  .gate input{background:var(--navy-2);border:2px solid var(--navy-3);color:#fff;border-radius:14px;padding:14px;font:800 26px 'Kanit';text-align:center;letter-spacing:.3em;width:100%}
+  footer{margin-top:auto;padding-top:18px;text-align:center;font-size:12px;color:var(--muted)}
+  footer button{background:none;color:var(--muted);text-decoration:underline;font-size:12px}
+  .flash{position:fixed;inset:0;pointer-events:none;background:var(--ok);opacity:0;transition:opacity .4s}
+  .flash.on{opacity:.25;transition:none}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="brand">BEGIN AGAIN<small>สแกนเช็กอิน</small></div>
+    <div class="count" id="count" hidden>เช็กอินแล้ว <b id="cDone">0</b> / <span id="cTotal">0</span> คน</div>
+  </header>
+
+  <!-- ใส่ PIN -->
+  <section class="gate" id="gate">
+    <p>ใส่รหัสทีมงาน (PIN)</p>
+    <input id="pin" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="รหัสทีมงาน">
+    <button class="btn wide" id="pinGo">เข้าใช้งาน</button>
+    <p class="err" id="pinErr"></p>
+  </section>
+
+  <!-- สแกน -->
+  <section id="main" hidden>
+    <div class="cam paused" id="cam">
+      <video id="video" playsinline muted></video>
+      <div class="frame"></div><div class="scanline"></div>
+      <div class="cam-msg" id="camMsg">
+        <p id="camText">แตะเพื่อเปิดกล้อง แล้วส่อง QR ของเพื่อน<br>ระบบจะดึงข้อมูลขึ้นมาเองทันที</p>
+        <button class="btn" id="camStart">เปิดกล้อง</button>
+      </div>
+      <div class="cam-tools" id="camTools" hidden>
+        <button class="icon-btn" id="torch" aria-pressed="false" hidden>ไฟฉาย</button>
+        <button class="icon-btn" id="flip">สลับกล้อง</button>
+      </div>
+    </div>
+    <div class="opts">
+      <label class="switch"><input type="checkbox" id="auto"> เช็กอินอัตโนมัติเมื่อสแกน (เฉพาะคนที่ยืนยันแล้ว)</label>
+    </div>
+    <p class="err" id="err"></p>
+    <div id="card"></div>
+
+    <form class="search" id="sf">
+      <input id="q" placeholder="ค้นหา: รหัส / ชื่อเล่น / 4 ตัวท้ายเบอร์" aria-label="ค้นหา">
+      <button class="btn" type="submit">ค้นหา</button>
+    </form>
+    <div class="results" id="results"></div>
+  </section>
+
+  <footer><span id="ver">Reunion UM'102 · ทีมงาน</span><span id="demoTag" hidden> · โหมดทดลอง (PIN 1234)</span> · <button id="logout" hidden>ออกจากระบบ</button></footer>
+</div>
+<div class="flash" id="flash"></div>
+
+<script>
+/* ===== ตั้งค่า: ลิงก์ Web app ของ Apps Script (ลิงก์เดิม) ===== */
+/* DEMO = true: ทดลองใช้โดยไม่ต่อระบบจริง (PIN 1234, ข้อมูลสมมติ) */
+const DEMO = false;
+const API_URL = 'https://script.google.com/macros/s/AKfycbzZ0YAmT3iZqEgp8ijq2EsGtLtSci5LCz_t0VQLxKNIJPfab5iIkWG2WhQSYAiYxv4ZdQ/exec';
+
+(function () {
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const store = {
+    get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } },
+    set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+  };
+  let PIN = store.get('um102_pin') || '';
+  let stream = null, facing = 'environment', scanning = false, busy = false, lastText = '', lastAt = 0, current = null;
+  const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  const demoDb = {};
+  function demoApi(p) {
+    if (p.pin !== '1234') return { ok: false, error: 'รหัสทีมงานไม่ถูกต้อง (เดโมใช้ 1234)' };
+    const cnt = () => { const v = Object.values(demoDb); return { done: v.filter(x => x.checkin).length, total: 120, peopleDone: v.filter(x => x.checkin).reduce((a, x) => a + 1 + x.extra, 0), people: 146 }; };
+    const get = c => demoDb[c] || (demoDb[c] = { code: c, nickname: 'เพื่อน ' + c.slice(-2), fullName: 'ข้อมูลสมมติ (โหมดทดลอง)', roomLower: '3/' + (1 + c.charCodeAt(c.length - 1) % 12), roomUpper: '6/4', size: ['M', 'L', 'XL', '2XL'][c.length % 4], extraShirts: c.endsWith('1') ? '6XL' : '', extra: c.endsWith('1') ? 1 : 0, status: c.endsWith('3') ? 'รอตรวจสอบ' : 'ยืนยันแล้ว', total: 900, checkin: '' });
+    if (p.api === 'find') return { ok: true, rec: get(String(p.c).toUpperCase()), count: cnt() };
+    if (p.api === 'checkin' || p.api === 'undo') { const r = get(String(p.c)); const already = !!r.checkin; r.checkin = p.api === 'undo' ? '' : (r.checkin || new Date().toISOString()); return { ok: true, rec: Object.assign({}, r, { already: already && p.api !== 'undo' }), count: cnt() }; }
+    if (p.api === 'search') return { ok: true, list: [get('UM0001'), get('UM0002'), get('UM0003')] };
+    return { ok: true, count: cnt() };
+  }
+  async function api(params) {
+    if (DEMO) { await new Promise(r => setTimeout(r, 250)); const j = demoApi(Object.assign({ pin: PIN }, params)); if (!j.ok) throw new Error(j.error); if (j.count) setCount(j.count); return j; }
+    const u = new URL(API_URL);
+    Object.entries(Object.assign({ pin: PIN }, params)).forEach(([k, v]) => u.searchParams.set(k, v));
+    const r = await fetch(u.toString(), { method: 'GET', redirect: 'follow', credentials: 'omit' });
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'เกิดข้อผิดพลาด');
+    if (j.count) setCount(j.count);
+    return j;
+  }
+  function setCount(c) { $('cDone').textContent = c.peopleDone; $('cTotal').textContent = c.people; $('count').hidden = false; }
+
+  // ---- PIN ----
+  async function login(pin) {
+    $('pinErr').textContent = ''; $('pinGo').disabled = true; $('pinGo').textContent = 'กำลังตรวจ…';
+    PIN = pin;
+    try {
+      await api({ api: 'login' });
+      store.set('um102_pin', pin);
+      $('gate').hidden = true; $('main').hidden = false; $('logout').hidden = false;
+    } catch (e) {
+      PIN = ''; store.set('um102_pin', null);
+      $('gate').hidden = false; $('main').hidden = true;
+      $('pinErr').textContent = e.message === 'Failed to fetch' ? 'เชื่อมต่อระบบไม่ได้ ตรวจอินเทอร์เน็ตแล้วลองใหม่' : e.message;
+    } finally { $('pinGo').disabled = false; $('pinGo').textContent = 'เข้าใช้งาน'; }
+  }
+  $('pinGo').onclick = () => { const p = $('pin').value.trim(); if (p) login(p); };
+  $('pin').onkeydown = e => { if (e.key === 'Enter') $('pinGo').click(); };
+  $('logout').onclick = () => { store.set('um102_pin', null); location.reload(); };
+
+  // ---- กล้อง ----
+  async function startCam() {
+    $('camText').textContent = 'กำลังเปิดกล้อง…'; $('camStart').hidden = true;
+    stopCam();
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 1280 } }, audio: false });
+      const v = $('video'); v.srcObject = stream; await v.play();
+      $('camMsg').hidden = true; $('camTools').hidden = false;
+      const track = stream.getVideoTracks()[0];
+      const caps = track.getCapabilities ? track.getCapabilities() : {};
+      $('torch').hidden = !caps.torch;
+      resume();
+    } catch (e) {
+      $('camMsg').hidden = false; $('camStart').hidden = false; $('camStart').textContent = 'ลองอีกครั้ง';
+      $('camText').innerHTML = e && e.name === 'NotAllowedError'
+        ? 'ยังไม่ได้อนุญาตให้ใช้กล้อง<br>กดอนุญาตกล้องในเบราว์เซอร์ แล้วกดลองอีกครั้ง'
+        : 'เปิดกล้องไม่ได้ (' + esc(e && e.name || 'error') + ')<br>ใช้ช่องค้นหาด้านล่างแทนได้';
+    }
+  }
+  function stopCam() { if (stream) stream.getTracks().forEach(t => t.stop()); stream = null; scanning = false; }
+  function pause() { scanning = false; $('cam').classList.add('paused'); }
+  function resume() { if (!stream) return; scanning = true; $('cam').classList.remove('paused', 'hit'); requestAnimationFrame(tick); }
+  $('camStart').onclick = startCam;
+  $('flip').onclick = () => { facing = facing === 'environment' ? 'user' : 'environment'; startCam(); };
+  $('torch').onclick = async () => {
+    const t = stream && stream.getVideoTracks()[0]; if (!t) return;
+    const on = $('torch').getAttribute('aria-pressed') !== 'true';
+    try { await t.applyConstraints({ advanced: [{ torch: on }] }); $('torch').setAttribute('aria-pressed', String(on)); } catch (e) {}
+  };
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { stopCam(); $('camMsg').hidden = false; $('camStart').hidden = false; $('camStart').textContent = 'เปิดกล้อง'; $('camText').innerHTML = 'แตะเพื่อเปิดกล้อง แล้วส่อง QR ของเพื่อน'; $('camTools').hidden = true; } });
+
+  let lastScanAt = 0;
+  function tick(ts) {
+    if (!scanning) return;
+    const v = $('video');
+    if (v.readyState >= 2 && ts - lastScanAt > 120) {
+      lastScanAt = ts;
+      const S = 640, w = v.videoWidth, h = v.videoHeight;
+      if (w && h) {
+        const side = Math.min(w, h), sx = (w - side) / 2, sy = (h - side) / 2; // ใช้เฉพาะกลางภาพ (ตรงกรอบ)
+        canvas.width = canvas.height = S;
+        ctx.drawImage(v, sx, sy, side, side, 0, 0, S, S);
+        const img = ctx.getImageData(0, 0, S, S);
+        const res = jsQR(img.data, S, S, { inversionAttempts: 'dontInvert' });
+        if (res && res.data) onScan(res.data.trim());
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+
+  function parseQr(text) {
+    try {
+      const u = new URL(text);
+      const c = u.searchParams.get('c'), t = u.searchParams.get('t');
+      if (c) return { c: c, t: t || '' };
+    } catch (e) {}
+    const m = /^UM\d{4}$/i.exec(text);
+    if (DEMO && !m) return { c: 'UM' + String(Math.abs([...text].reduce((a, ch) => a * 31 + ch.charCodeAt(0) | 0, 7)) % 9000 + 1000), t: '' };
+    return m ? { c: text.toUpperCase(), t: '' } : null;
+  }
+
+  function onScan(text) {
+    const now = Date.now();
+    if (busy || (text === lastText && now - lastAt < 8000)) return;
+    lastText = text; lastAt = now;
+    const q = parseQr(text);
+    if (!q) { $('err').textContent = 'QR นี้ไม่ใช่ QR เช็กอินของงาน'; return; }
+    $('cam').classList.add('hit'); pause(); feedback();
+    find(q.c, q.t, true);
+  }
+  function feedback() {
+    try { navigator.vibrate && navigator.vibrate(80); } catch (e) {}
+    try {
+      const A = window.AudioContext || window.webkitAudioContext; const a = feedback.ac || (feedback.ac = new A());
+      const o = a.createOscillator(), g = a.createGain(); o.frequency.value = 1180; g.gain.value = .08;
+      o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + .09);
+    } catch (e) {}
+    $('flash').classList.add('on'); setTimeout(() => $('flash').classList.remove('on'), 60);
+  }
+
+  async function find(code, token, fromScan) {
+    busy = true; $('err').textContent = '';
+    $('cam').classList.add('small');
+    $('card').innerHTML = '<div class="card"><p class="sub">กำลังค้นหา ' + esc(code) + '…</p></div>';
+    try {
+      const j = await api({ api: 'find', c: code, t: token || '' });
+      current = j.rec; render(j.rec);
+      if (fromScan && $('auto').checked && j.rec.status === 'ยืนยันแล้ว' && !j.rec.checkin) await doCheckin(false);
+    } catch (e) {
+      $('card').innerHTML = '<div class="card"><div class="alert bad">' + esc(e.message) + '</div>' +
+        '<div class="actions"><button class="btn" data-act="next">สแกนต่อ</button></div></div>';
+    } finally { busy = false; }
+    setTimeout(resume, 900); // กล้องกลับมาสแกนคนต่อไปเอง
+  }
+
+  function render(r, justDone) {
+    const rooms = [r.roomLower && 'ม.' + r.roomLower, r.roomUpper && 'ม.' + r.roomUpper].filter(Boolean).join(' · ');
+    const st = r.status === 'ยืนยันแล้ว' ? 'st-ok' : r.status === 'รอตรวจสอบ' ? 'st-wait' : r.status === 'ยกเลิก' ? 'st-cancel' : 'st-bad';
+    const extras = String(r.extraShirts || '').split(',').map(s => s.trim()).filter(Boolean);
+    const shirtN = 1 + extras.length, ppl = 1 + (Number(r.extra) || 0);
+    const t = r.checkin ? new Date(r.checkin).toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' }) : '';
+    let alert = '';
+    if (justDone) alert = '<div class="alert done">✓ เช็กอินเรียบร้อย · แจกเสื้อตามด้านล่าง</div>';
+    else if (r.checkin) alert = '<div class="alert warn">คนนี้เช็กอินไปแล้วเมื่อ ' + esc(t) + ' น. — ระวังเสื้อซ้ำ</div>';
+    if (r.status === 'ยกเลิก') alert += '<div class="alert bad">รายการนี้ถูกยกเลิกแล้ว</div>';
+    else if (r.status !== 'ยืนยันแล้ว') alert += '<div class="alert bad">ยังไม่ยืนยันการชำระเงิน (' + esc(r.status) + ') · ยอด ' + Number(r.total).toLocaleString('en-US') + ' ฿ — ตรวจสลิปก่อนเช็กอิน</div>';
+    $('card').innerHTML =
+      '<div class="card">' +
+      '<div class="card-top"><div><div class="code">' + esc(r.code) + '</div><div class="nick">' + esc(r.nickname) + '</div>' +
+      '<div class="sub">' + esc(r.fullName) + (rooms ? ' · ' + esc(rooms) : '') + '</div></div>' +
+      '<span class="badge ' + st + '">' + esc(r.status || '-') + '</span></div>' + alert +
+      '<div class="shirts"><h4>แจกเสื้อ</h4><div class="chips"><span class="chip">' + esc(r.size) + '</span>' +
+      extras.map(s => '<span class="chip more">+ ' + esc(s) + '</span>').join('') + '</div>' +
+      '<p>รวม ' + shirtN + ' ตัว · ผู้ติดตาม ' + (Number(r.extra) || 0) + ' คน (ไม่ได้เสื้อ) · เข้างานรวม ' + ppl + ' คน</p></div>' +
+      '<div class="actions">' +
+      (r.checkin ? '<button class="btn ghost" data-act="next">สแกนคนต่อไป</button>'
+                 : '<button class="btn ok" data-act="in">✓ เช็กอิน</button><button class="btn ghost" data-act="next">ข้าม</button>') +
+      '</div>' + (r.checkin ? '<button class="link-btn" data-act="undo">ยกเลิกการเช็กอิน</button>' : '') +
+      '</div>';
+  }
+
+  async function doCheckin(undo) {
+    if (!current) return;
+    const btns = $('card').querySelectorAll('button'); btns.forEach(b => b.disabled = true);
+    try {
+      const j = await api({ api: undo ? 'undo' : 'checkin', c: current.code });
+      current = j.rec; render(j.rec, !undo && !j.rec.already);
+      if (!undo) feedback();
+    } catch (e) { $('err').textContent = e.message; btns.forEach(b => b.disabled = false); }
+  }
+  $('card').onclick = e => {
+    const a = e.target.closest('[data-act]'); if (!a) return;
+    if (a.dataset.act === 'in') doCheckin(false);
+    else if (a.dataset.act === 'undo') doCheckin(true);
+    else { $('card').innerHTML = ''; current = null; lastText = ''; $('cam').classList.remove('small'); resume(); }
+  };
+
+  // ---- ค้นหาด้วยมือ ----
+  $('sf').onsubmit = async e => {
+    e.preventDefault();
+    const q = $('q').value.trim(); if (q.length < 2) return;
+    $('results').innerHTML = '<p class="hint">กำลังค้นหา…</p>';
+    try {
+      const j = await api({ api: 'search', q: q });
+      $('results').innerHTML = j.list.length ? '' : '<p class="hint">ไม่พบ</p>';
+      j.list.forEach(r => {
+        const b = document.createElement('button'); b.type = 'button'; b.className = 'res';
+        b.innerHTML = '<span><b>' + esc(r.code) + '</b> · ' + esc(r.nickname) + '<br><small>' + esc(r.fullName) + '</small></span><small>' + (r.checkin ? '✓ มาแล้ว' : esc(r.status)) + '</small>';
+        b.onclick = () => { $('results').innerHTML = ''; $('q').value = ''; pause(); find(r.code, '', false); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+        $('results').appendChild(b);
+      });
+    } catch (err) { $('results').innerHTML = '<p class="err">' + esc(err.message) + '</p>'; }
+  };
+
+  // ---- เริ่ม ----
+  if (DEMO) $('demoTag').hidden = false;
+  if (PIN) login(PIN);
+  try { const a = store.get('um102_auto'); $('auto').checked = a === '1'; } catch (e) {}
+  $('auto').onchange = () => store.set('um102_auto', $('auto').checked ? '1' : '0');
+  setInterval(() => { if (PIN && !document.hidden && !$('main').hidden) api({ api: 'count' }).catch(() => {}); }, 30000);
+})();
+</script>
+</body>
+</html>
