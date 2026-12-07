@@ -175,6 +175,9 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzZ0YAmT3iZqEgp8ijq2EsG
       await api({ api: 'login' });
       store.set('um102_pin', pin);
       $('gate').hidden = true; $('main').hidden = false; $('logout').hidden = false;
+      // เปิดจากลิงก์ QR เช็กอิน (?code=...&t=...) → แสดงข้อมูลคนนั้นทันที
+      const qs = new URLSearchParams(location.search), qc = qs.get('code') || qs.get('c');
+      if (qc && !login.done) { login.done = true; history.replaceState(null, '', location.pathname); find(qc, qs.get('t') || '', false); }
     } catch (e) {
       PIN = ''; store.set('um102_pin', null);
       $('gate').hidden = false; $('main').hidden = true;
