@@ -150,8 +150,8 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzZ0YAmT3iZqEgp8ijq2EsG
     if (p.pin !== '1234') return { ok: false, error: 'รหัสทีมงานไม่ถูกต้อง (เดโมใช้ 1234)' };
     const cnt = () => { const v = Object.values(demoDb); return { done: v.filter(x => x.checkin).length, total: 120, peopleDone: v.filter(x => x.checkin).reduce((a, x) => a + 1 + x.extra, 0), people: 146 }; };
     const get = c => demoDb[c] || (demoDb[c] = { code: c, nickname: 'เพื่อน ' + c.slice(-2), fullName: 'ข้อมูลสมมติ (โหมดทดลอง)', roomLower: '3/' + (1 + c.charCodeAt(c.length - 1) % 12), roomUpper: '6/4', size: ['M', 'L', 'XL', '2XL'][c.length % 4], extraShirts: c.endsWith('1') ? '6XL' : '', extra: c.endsWith('1') ? 1 : 0, status: c.endsWith('3') ? 'รอตรวจสอบ' : 'ยืนยันแล้ว', total: 900, checkin: '' });
-    if (p.api === 'find') return { ok: true, rec: get(String(p.c).toUpperCase()), count: cnt() };
-    if (p.api === 'checkin' || p.api === 'undo') { const r = get(String(p.c)); const already = !!r.checkin; r.checkin = p.api === 'undo' ? '' : (r.checkin || new Date().toISOString()); return { ok: true, rec: Object.assign({}, r, { already: already && p.api !== 'undo' }), count: cnt() }; }
+    if (p.api === 'find') return { ok: true, rec: get(String(p.code).toUpperCase()), count: cnt() };
+    if (p.api === 'checkin' || p.api === 'undo') { const r = get(String(p.code)); const already = !!r.checkin; r.checkin = p.api === 'undo' ? '' : (r.checkin || new Date().toISOString()); return { ok: true, rec: Object.assign({}, r, { already: already && p.api !== 'undo' }), count: cnt() }; }
     if (p.api === 'search') return { ok: true, list: [get('UM0001'), get('UM0002'), get('UM0003')] };
     return { ok: true, count: cnt() };
   }
@@ -238,7 +238,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzZ0YAmT3iZqEgp8ijq2EsG
   function parseQr(text) {
     try {
       const u = new URL(text);
-      const c = u.searchParams.get('c'), t = u.searchParams.get('t');
+      const c = u.searchParams.get('code') || u.searchParams.get('c'), t = u.searchParams.get('t');
       if (c) return { c: c, t: t || '' };
     } catch (e) {}
     const m = /^UM\d{4}$/i.exec(text);
@@ -270,7 +270,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzZ0YAmT3iZqEgp8ijq2EsG
     $('cam').classList.add('small');
     $('card').innerHTML = '<div class="card"><p class="sub">กำลังค้นหา ' + esc(code) + '…</p></div>';
     try {
-      const j = await api({ api: 'find', c: code, t: token || '' });
+      const j = await api({ api: 'find', code: code, t: token || '' });
       current = j.rec; render(j.rec);
       if (fromScan && $('auto').checked && j.rec.status === 'ยืนยันแล้ว' && !j.rec.checkin) await doCheckin(false);
     } catch (e) {
@@ -310,7 +310,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzZ0YAmT3iZqEgp8ijq2EsG
     if (!current) return;
     const btns = $('card').querySelectorAll('button'); btns.forEach(b => b.disabled = true);
     try {
-      const j = await api({ api: undo ? 'undo' : 'checkin', c: current.code });
+      const j = await api({ api: undo ? 'undo' : 'checkin', code: current.code });
       current = j.rec; render(j.rec, !undo && !j.rec.already);
       if (!undo) feedback();
     } catch (e) { $('err').textContent = e.message; btns.forEach(b => b.disabled = false); }
